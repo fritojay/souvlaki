@@ -67,7 +67,12 @@ where
         .await?;
 
     loop {
-        while let Ok(event) = event_channel.recv_timeout(Duration::from_millis(10)) {
+        loop {
+            let event = match event_channel.recv_timeout(Duration::from_millis(10)) {
+                Ok(event) => event,
+                Err(mpsc::RecvTimeoutError::Timeout) => break,
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
+            };
             let player_ref = connection
                 .object_server()
                 .interface::<_, PlayerInterface>(&path)

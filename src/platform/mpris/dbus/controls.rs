@@ -62,7 +62,12 @@ where
     let seeked_signal = seeked_signal_rx.recv().unwrap();
 
     loop {
-        while let Ok(event) = event_channel.recv_timeout(Duration::from_millis(10)) {
+        loop {
+            let event = match event_channel.recv_timeout(Duration::from_millis(10)) {
+                Ok(event) => event,
+                Err(mpsc::RecvTimeoutError::Timeout) => break,
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
+            };
             let mut player_properties_changed = HashMap::<String, Variant<Box<dyn RefArg>>>::new();
             let mut app_properties_changed = HashMap::<String, Variant<Box<dyn RefArg>>>::new();
 

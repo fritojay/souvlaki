@@ -49,28 +49,31 @@ my_player xesam:title               When The Sun Hits
 
 ## Requirements
 
-Minimum supported Rust version is 1.67.
+Minimum supported Rust version is 1.77.
 
 ## Usage
 
-The main struct is `MediaControls`. In order to create this struct you need a `PlatformConfig`. This struct contains all of the platform-specific requirements for spawning media controls. Here are the differences between the platforms:
+Media controls are created with `OsMediaControls::new`, which takes a platform-specific config. The methods come from the `MediaControls` trait, which must be in scope. Here are the differences between the platforms:
 
-- MacOS: No config needed, but requires an AppDelegate/winit event loop (an open window is not required.) ([#23](https://github.com/Sinono3/souvlaki/issues/23))
-- iOS: No config needed.
-- Linux: 
-	- `dbus_name`: The way your player will appear on D-Bus. It should follow [the D-Bus specification](https://dbus.freedesktop.org/doc/dbus-specification.html#message-protocol-names-bus). 
-	- `display_name`: This could be however you want. It's the name that will be shown to the users.
-- Windows: 
+- MacOS: The config is `()`, but requires an AppDelegate/winit event loop (an open window is not required.) ([#23](https://github.com/Sinono3/souvlaki/issues/23))
+- iOS: The config is `()`.
+- Linux: `MprisConfig`
+	- `dbus_name`: The way your player will appear on D-Bus. It should follow [the D-Bus specification](https://dbus.freedesktop.org/doc/dbus-specification.html#message-protocol-names-bus).
+	- `identity`: The name that will be shown to the users.
+	- `desktop_entry`: The basename of your app's .desktop file, without the ".desktop" extension.
+- Windows: `WindowsConfig`
 	- `hwnd`: In this platform, a window needs to be opened to create media controls. The argument required is an `HWND`, a value of type `*mut c_void`. This value can be extracted when you open a window in your program, for example using the `raw_window_handle` in winit.
+
+All controls start disabled. After `attach`, call `set_permissions` with the controls your player supports.
 
 ### Linux backends: D-Bus and `zbus`
 
 When using the library on Linux, the default backend is `dbus-crossroads`. This backend has some issues with consistency in general, but is more stable and uses the native D-Bus library behind the scenes. The zbus backend however, is more modern and is written in pure Rust. It spawns another thread and stars an async `pollster` runtime, handling the incoming MPRIS messages. 
 
-To enable the zbus backend, in your Cargo.toml, set `default-features` to false and enable the `use_zbus` feature:
+To enable the zbus backend, in your Cargo.toml, set `default-features` to false and enable the `mpris_zbus` feature (add `mpris_base64_data_url` to keep `MprisCover::from_bytes`):
 
 ```toml
-souvlaki = { version = "<version>", default-features = false, features = ["use_zbus"] }
+souvlaki = { version = "<version>", default-features = false, features = ["mpris_zbus"] }
 ```
 
 
@@ -78,42 +81,47 @@ souvlaki = { version = "<version>", default-features = false, features = ["use_z
 
 ## Example
 
-```rust
-use souvlaki::{MediaControlEvent, MediaControls, MediaMetadata, PlatformConfig};
+On Linux:
+
+```rust,ignore
+use souvlaki::platform::mpris::{MprisConfig, MprisCover, MprisPermissions};
+use souvlaki::{MediaControlEvent, MediaControls, MediaMetadata, OsMediaControls};
 
 fn main() {
-    #[cfg(not(target_os = "windows"))]
-    let hwnd = None;
-
-    #[cfg(target_os = "windows")]
-    let hwnd = {
-        use raw_window_handle::windows::WindowsHandle;
-
-        let handle: WindowsHandle = unimplemented!();
-        Some(handle.hwnd)
+    let config = MprisConfig {
+        dbus_name: "my_player".to_owned(),
+        identity: "My Player".to_owned(),
+        desktop_entry: "my_player".to_owned(),
     };
-
-    let config = PlatformConfig {
-        dbus_name: "my_player",
-        display_name: "My Player",
-        hwnd,
-    };
-
-    let mut controls = MediaControls::new(config).unwrap();
+    let mut controls = OsMediaControls::new(config).unwrap();
 
     // The closure must be Send and have a static lifetime.
     controls
         .attach(|event: MediaControlEvent| println!("Event received: {:?}", event))
         .unwrap();
 
+    controls
+        .set_permissions(MprisPermissions {
+            can_play: true,
+            can_pause: true,
+            can_go_next: true,
+            can_go_previous: true,
+            can_control: true,
+            ..MprisPermissions::none()
+        })
+        .unwrap();
+
     // Update the media metadata.
     controls
         .set_metadata(MediaMetadata {
-            title: Some("Souvlaki Space Station"),
-            artist: Some("Slowdive"),
-            album: Some("Souvlaki"),
+            title: Some("Souvlaki Space Station".to_owned()),
+            artists: Some(vec!["Slowdive".to_owned()]),
+            album_title: Some("Souvlaki".to_owned()),
             ..Default::default()
         })
+        .unwrap();
+    controls
+        .set_cover(Some(MprisCover::Url("file:///path/to/cover.jpg".to_owned())))
         .unwrap();
 
     // Your actual logic goes here.
@@ -125,7 +133,7 @@ fn main() {
 }
 ```
 
-[Check out this example here.](https://github.com/Sinono3/souvlaki/blob/master/examples/print_events.rs)
+[This example](https://github.com/Sinono3/souvlaki/blob/master/examples/print_events.rs) shows the setup for every platform.
 
 ## Thanks 💗
 

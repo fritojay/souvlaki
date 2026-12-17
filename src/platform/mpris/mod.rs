@@ -414,7 +414,7 @@ macro_rules! build_metadata_dict {
             $wrap,
             no_clone,
             "mpris:length",
-            duration.map(|length| i64::try_from(length.as_micros()).unwrap()),
+            duration.map(|length| i64::try_from(length.as_micros()).unwrap_or(i64::MAX)),
             "xesam:trackNumber",
             track_number,
             "xesam:discNumber",
@@ -593,5 +593,15 @@ mod tests {
         let data = url.strip_prefix("data:image/png;base64,").unwrap();
         let decoded = base64::engine::general_purpose::STANDARD.decode(data);
         assert_eq!(decoded.unwrap(), image);
+    }
+
+    #[test]
+    fn an_overlong_track_length_saturates() {
+        let metadata = MediaMetadata {
+            duration: Some(Duration::MAX),
+            ..Default::default()
+        };
+        let dict = create_metadata_dict(&metadata, &None);
+        assert!(dict.contains_key("mpris:length"));
     }
 }

@@ -429,17 +429,6 @@ macro_rules! build_metadata_dict {
             play_count
         );
 
-        #[cfg(feature = "date")]
-        {
-            let &MediaMetadata {
-                ref content_created,
-                ref first_played,
-                ref last_played,
-            } = $metadata;
-            // TODO: handle date types
-            todo!();
-        }
-
         dict
     }};
 }

@@ -393,25 +393,25 @@ impl MediaControls for Windows {
 
     fn set_cover(&mut self, cover: Option<Self::Cover>) -> Result<(), Self::Error> {
         let stream = match cover {
-            Some(WindowsCover::Uri(uri)) => {
-                RandomAccessStreamReference::CreateFromUri(&Uri::CreateUri(&HSTRING::from(uri))?)?
-            }
+            Some(WindowsCover::Uri(uri)) => Some(RandomAccessStreamReference::CreateFromUri(
+                &Uri::CreateUri(&HSTRING::from(uri))?,
+            )?),
             Some(WindowsCover::LocalFile(path)) => {
                 let loader = windows::Storage::StorageFile::GetFileFromPathAsync(&HSTRING::from(
                     path.as_path(),
                 ))?;
                 let results = loader.get()?;
                 loader.Close()?;
-                RandomAccessStreamReference::CreateFromFile(&results)?
+                Some(RandomAccessStreamReference::CreateFromFile(&results)?)
             }
             // TODO: Verify if this works on Windows
             Some(WindowsCover::Bytes(bytes)) => {
                 let stream = create_stream_from_bytes(bytes)?;
-                RandomAccessStreamReference::CreateFromStream(&stream)?
+                Some(RandomAccessStreamReference::CreateFromStream(&stream)?)
             }
-            None => todo!(),
+            None => None,
         };
-        self.display_updater.SetThumbnail(&stream)?;
+        self.display_updater.SetThumbnail(stream.as_ref())?;
         self.display_updater.Update()?;
         Ok(())
     }

@@ -308,17 +308,14 @@ impl MediaControls for Windows {
     }
 
     fn set_metadata(&mut self, metadata: MediaMetadata) -> Result<(), Self::Error> {
+        // Fields are set even when absent, so the previous item's values don't linger.
         macro_rules! meta {
             ($properties:ident, $method:ident, $value:expr, ref $wrap:expr) => {
-                if let Some(ref value) = $value {
-                    $properties.$method(&$wrap(value.clone()))?;
-                }
+                $properties.$method(&$wrap($value.clone().unwrap_or_default()))?;
             };
 
             ($properties:ident, $method:ident, $value:expr, $wrap:expr) => {
-                if let Some(ref value) = $value {
-                    $properties.$method($wrap(value.clone()))?;
-                }
+                $properties.$method($wrap($value.unwrap_or_default()))?;
             };
         }
 
@@ -362,18 +359,13 @@ impl MediaControls for Windows {
         meta!(image, SetSubtitle, subtitle, ref h);
 
         // TODO: We should allow setting shared Image and Video genres separately.
-        if let Some(genres) = genres {
-            let genres = genres.into_iter().map(HSTRING::from);
-            let genres_windows_music = music.Genres()?;
-            let genres_windows_video = video.Genres()?;
-
-            // Kinda clunky, but ok.
-            genres_windows_music.Clear()?;
-            genres_windows_video.Clear()?;
-            for genre in genres {
-                genres_windows_music.Append(&genre)?;
-                genres_windows_video.Append(&genre)?;
-            }
+        let genres_windows_music = music.Genres()?;
+        let genres_windows_video = video.Genres()?;
+        genres_windows_music.Clear()?;
+        genres_windows_video.Clear()?;
+        for genre in genres.into_iter().flatten().map(HSTRING::from) {
+            genres_windows_music.Append(&genre)?;
+            genres_windows_video.Append(&genre)?;
         }
 
         let duration = duration.unwrap_or_default();

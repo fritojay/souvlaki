@@ -397,8 +397,12 @@ unsafe fn set_playback_artwork(artwork: id) {
     let now_playing: id = msg_send!(class!(NSMutableDictionary), dictionary);
     let prev_now_playing: id = msg_send!(media_center, nowPlayingInfo);
     let _: () = msg_send!(now_playing, addEntriesFromDictionary: prev_now_playing);
-    let _: () = msg_send!(now_playing, setObject: artwork
-                                          forKey: MPMediaItemPropertyArtwork);
+    if artwork == nil {
+        let _: () = msg_send!(now_playing, removeObjectForKey: MPMediaItemPropertyArtwork);
+    } else {
+        let _: () = msg_send!(now_playing, setObject: artwork
+                                              forKey: MPMediaItemPropertyArtwork);
+    }
     let _: () = msg_send!(media_center, setNowPlayingInfo: now_playing);
 }
 

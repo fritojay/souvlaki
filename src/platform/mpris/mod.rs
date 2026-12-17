@@ -73,7 +73,7 @@ impl MprisCover {
     #[cfg(feature = "mpris_base64_data_url")]
     pub fn from_bytes(image_data: &[u8]) -> Result<Self, MprisError> {
         use base64::Engine;
-        let engine = base64::engine::general_purpose::URL_SAFE;
+        let engine = base64::engine::general_purpose::STANDARD;
         let mimetype = infer::get(image_data).ok_or(MprisError::InvalidCoverBytes)?;
         let mut out = format!("data:{mimetype};base64,");
         engine.encode_string(image_data, &mut out);
@@ -582,5 +582,16 @@ mod tests {
         let dict = create_metadata_dict(&metadata, &None);
         assert!(dict.contains_key("xesam:useCount"));
         assert!(!dict.contains_key("xesam:playCount"));
+    }
+
+    #[cfg(feature = "mpris_base64_data_url")]
+    #[test]
+    fn cover_bytes_become_a_standard_base64_data_url() {
+        use base64::Engine;
+        let image = include_bytes!("../../../examples/cover.png");
+        let MprisCover::Url(url) = MprisCover::from_bytes(image).unwrap();
+        let data = url.strip_prefix("data:image/png;base64,").unwrap();
+        let decoded = base64::engine::general_purpose::STANDARD.decode(data);
+        assert_eq!(decoded.unwrap(), image);
     }
 }

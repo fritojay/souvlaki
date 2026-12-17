@@ -425,7 +425,7 @@ macro_rules! build_metadata_dict {
             user_rating_01,
             "xesam:autoRating",
             auto_rating,
-            "xesam:playCount",
+            "xesam:useCount",
             play_count
         );
 
@@ -571,5 +571,16 @@ mod tests {
         let state = state_with(playing_at(10));
         let earlier = state.playback_set_at - Duration::from_secs(1);
         assert_eq!(state.position_micros(earlier), 10 * SECOND);
+    }
+
+    #[test]
+    fn play_count_uses_the_xesam_use_count_key() {
+        let metadata = MediaMetadata {
+            play_count: Some(3),
+            ..Default::default()
+        };
+        let dict = create_metadata_dict(&metadata, &None);
+        assert!(dict.contains_key("xesam:useCount"));
+        assert!(!dict.contains_key("xesam:playCount"));
     }
 }

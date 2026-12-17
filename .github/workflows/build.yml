@@ -32,5 +32,5 @@ jobs:
     - name: Build
       run: cargo build --release --all-targets --verbose
     - name: Build zbus
-      run: cargo build --release --all-targets --verbose --no-default-features --features=mpris_zbus
+      run: cargo build --release --all-targets --verbose --no-default-features --features=mpris_zbus,mpris_base64_data_url
       if: ${{ runner.os == 'Linux' }}

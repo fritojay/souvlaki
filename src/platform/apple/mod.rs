@@ -333,6 +333,20 @@ unsafe fn set_playback_metadata(metadata: MediaMetadata) {
     let media_center: id = msg_send!(class!(MPNowPlayingInfoCenter), defaultCenter);
     let now_playing: id = msg_send!(class!(NSMutableDictionary), dictionary);
 
+    // set_cover and set_playback own these keys, so new metadata must not drop them.
+    let previous: id = msg_send!(media_center, nowPlayingInfo);
+    if previous != nil {
+        for key in [
+            MPMediaItemPropertyArtwork,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime,
+        ] {
+            let value: id = msg_send!(previous, objectForKey: key);
+            if value != nil {
+                let _: () = msg_send!(now_playing, setObject: value forKey: key);
+            }
+        }
+    }
+
     macro_rules! set_metadata {
         ($constructor:path, $val:expr, $key:expr) => {
             if let Some(value) = $val {

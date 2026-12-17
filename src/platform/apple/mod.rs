@@ -166,7 +166,6 @@ impl MediaControls for Apple {
             }
             // Available on macOS/iOS
             Some(AppleCover::Bytes(bytes)) => {
-                println!("?");
                 load_and_set_artwork(
                     move || unsafe { load_image_from_bytes(&bytes) },
                     prev_counter + 1,

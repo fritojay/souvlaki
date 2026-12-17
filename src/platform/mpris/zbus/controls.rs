@@ -157,7 +157,7 @@ where
                     let micros = playback.to_micros();
                     {
                         let mut state = state.write().unwrap();
-                        state.playback_status = playback;
+                        state.set_playback(playback);
                     }
                     player.playback_status_changed(p_emit).await?;
                     player.seeked(p_emit, micros).await?;

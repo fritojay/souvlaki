@@ -1,7 +1,7 @@
 use std::{
     convert::TryFrom,
     sync::{mpsc, Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use dbus::Path;
@@ -217,8 +217,7 @@ where
             |volume: f64| { Some(MediaControlEvent::SetVolume(volume)) }
         );
         prop!(b, "Position", |state: &ServiceState| state
-            .playback_status
-            .to_micros());
+            .position_micros(Instant::now()));
         prop!(b, "MinimumRate", |state: &ServiceState| state
             .permissions
             .min_rate);

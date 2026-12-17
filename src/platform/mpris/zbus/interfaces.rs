@@ -1,13 +1,13 @@
 use std::convert::From;
-use std::convert::{TryFrom, TryInto};
+use std::convert::TryFrom;
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use zbus::interface;
 use zbus::object_server::SignalEmitter;
 
 use super::super::{MetadataDict, MprisConfig, ServiceState};
-use crate::{MediaControlEvent, MediaPlayback, MediaPosition, Repeat, SeekDirection};
+use crate::{MediaControlEvent, MediaPosition, Repeat, SeekDirection};
 
 pub(super) struct AppInterface {
     pub config: MprisConfig,
@@ -210,17 +210,7 @@ impl PlayerInterface {
     #[zbus(property)]
     fn position(&self) -> i64 {
         let state = self.state.read().unwrap();
-        let position = match state.playback_status {
-            MediaPlayback::Playing {
-                progress: Some(pos),
-            }
-            | MediaPlayback::Paused {
-                progress: Some(pos),
-            } => pos.0.as_micros(),
-            _ => 0,
-        };
-
-        position.try_into().unwrap_or(0)
+        state.position_micros(Instant::now())
     }
 
     #[zbus(property)]

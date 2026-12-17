@@ -123,7 +123,9 @@ impl MprisPermissions {
 }
 
 use crate::{MediaControlEvent, MediaControls};
-use crate::{MediaMetadata, MediaPlayback, Repeat};
+use crate::{MediaMetadata, MediaPlayback, MediaPosition, Repeat};
+use std::convert::TryFrom;
+use std::time::{Duration, Instant};
 use std::{sync::mpsc, thread::JoinHandle};
 
 struct ServiceThreadHandle {
@@ -155,6 +157,7 @@ struct ServiceState {
     permissions: MprisPermissions,
     fullscreen: bool,
     playback_status: MediaPlayback,
+    playback_set_at: Instant,
     loop_status: Repeat,
     rate: f64,
     shuffle: bool,
@@ -173,6 +176,7 @@ impl Default for ServiceState {
             permissions: MprisPermissions::none(),
             fullscreen: false,
             playback_status: MediaPlayback::Stopped,
+            playback_set_at: Instant::now(),
             loop_status: Repeat::None,
             rate: 1.0,
             shuffle: false,
@@ -181,6 +185,37 @@ impl Default for ServiceState {
             cover_url: None,
             volume: 1.0,
         }
+    }
+}
+
+impl ServiceState {
+    fn set_playback(&mut self, playback: MediaPlayback) {
+        self.playback_status = playback;
+        self.playback_set_at = Instant::now();
+    }
+
+    /// The `Position` property. MPRIS clients read it whenever they like, so while playing
+    /// it advances from the last reported progress at the current rate.
+    fn position_micros(&self, now: Instant) -> i64 {
+        let position = match self.playback_status {
+            MediaPlayback::Playing {
+                progress: Some(MediaPosition(progress)),
+            } => {
+                let elapsed = now.saturating_duration_since(self.playback_set_at);
+                let advanced = Duration::try_from_secs_f64(elapsed.as_secs_f64() * self.rate)
+                    .unwrap_or_default();
+                let position = progress.saturating_add(advanced);
+                match self.metadata.duration {
+                    Some(length) => position.min(length),
+                    None => position,
+                }
+            }
+            MediaPlayback::Paused {
+                progress: Some(MediaPosition(progress)),
+            } => progress,
+            _ => Duration::ZERO,
+        };
+        i64::try_from(position.as_micros()).unwrap_or(i64::MAX)
     }
 }
 
@@ -444,5 +479,97 @@ fn create_metadata_dict(metadata: &MediaMetadata, cover_url: &Option<String>) ->
             metadata: metadata,
             cover_url: cover_url,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECOND: i64 = 1_000_000;
+
+    fn state_with(playback: MediaPlayback) -> ServiceState {
+        let mut state = ServiceState::default();
+        state.set_playback(playback);
+        state
+    }
+
+    fn playing_at(secs: u64) -> MediaPlayback {
+        MediaPlayback::Playing {
+            progress: Some(MediaPosition(Duration::from_secs(secs))),
+        }
+    }
+
+    fn later(state: &ServiceState, secs: u64) -> Instant {
+        state.playback_set_at + Duration::from_secs(secs)
+    }
+
+    #[test]
+    fn playing_position_advances_with_time() {
+        let state = state_with(playing_at(10));
+        assert_eq!(state.position_micros(state.playback_set_at), 10 * SECOND);
+        assert_eq!(state.position_micros(later(&state, 5)), 15 * SECOND);
+    }
+
+    #[test]
+    fn playing_position_advances_at_the_rate() {
+        let mut state = state_with(playing_at(10));
+        state.rate = 2.0;
+        assert_eq!(state.position_micros(later(&state, 5)), 20 * SECOND);
+    }
+
+    #[test]
+    fn playing_position_holds_for_unusable_rates() {
+        for rate in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let mut state = state_with(playing_at(10));
+            state.rate = rate;
+            assert_eq!(
+                state.position_micros(later(&state, 5)),
+                10 * SECOND,
+                "{rate}"
+            );
+        }
+    }
+
+    #[test]
+    fn playing_position_stops_at_the_track_length() {
+        let mut state = state_with(playing_at(10));
+        state.metadata.duration = Some(Duration::from_secs(12));
+        assert_eq!(state.position_micros(later(&state, 5)), 12 * SECOND);
+    }
+
+    #[test]
+    fn paused_position_does_not_advance() {
+        let state = state_with(MediaPlayback::Paused {
+            progress: Some(MediaPosition(Duration::from_secs(10))),
+        });
+        assert_eq!(state.position_micros(later(&state, 5)), 10 * SECOND);
+    }
+
+    #[test]
+    fn position_is_zero_without_progress() {
+        for playback in [
+            MediaPlayback::Stopped,
+            MediaPlayback::Playing { progress: None },
+            MediaPlayback::Paused { progress: None },
+        ] {
+            let state = state_with(playback.clone());
+            assert_eq!(state.position_micros(later(&state, 5)), 0, "{playback:?}");
+        }
+    }
+
+    #[test]
+    fn position_saturates_instead_of_overflowing() {
+        let state = state_with(MediaPlayback::Playing {
+            progress: Some(MediaPosition(Duration::MAX)),
+        });
+        assert_eq!(state.position_micros(later(&state, 5)), i64::MAX);
+    }
+
+    #[test]
+    fn position_is_not_negative_for_an_earlier_instant() {
+        let state = state_with(playing_at(10));
+        let earlier = state.playback_set_at - Duration::from_secs(1);
+        assert_eq!(state.position_micros(earlier), 10 * SECOND);
     }
 }

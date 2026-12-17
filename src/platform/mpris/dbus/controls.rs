@@ -179,7 +179,7 @@ where
                 }
                 InternalEvent::SetPlayback(playback) => {
                     let mut state = state.lock().unwrap();
-                    state.playback_status = playback;
+                    state.set_playback(playback);
 
                     // Emit seeked signal
                     let micros = state.playback_status.to_micros();

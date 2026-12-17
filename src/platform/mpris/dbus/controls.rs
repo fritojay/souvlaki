@@ -185,6 +185,10 @@ where
                     let micros = state.playback_status.to_micros();
                     conn.send(seeked_signal(&media_player2_path, &(micros,)))
                         .ok();
+                    player_properties_changed.insert(
+                        "PlaybackStatus".to_owned(),
+                        Variant(Box::new(state.playback_status.to_dbus_value().to_owned())),
+                    );
                 }
                 InternalEvent::SetLoopStatus(loop_status) => {
                     let mut state = state.lock().unwrap();

@@ -392,7 +392,7 @@ impl MediaControls for Windows {
                 let loader = windows::Storage::StorageFile::GetFileFromPathAsync(&HSTRING::from(
                     path.as_path(),
                 ))?;
-                let results = loader.get()?;
+                let results = loader.join()?;
                 loader.Close()?;
                 Some(RandomAccessStreamReference::CreateFromFile(&results)?)
             }
@@ -437,7 +437,7 @@ fn create_stream_from_bytes(data: Vec<u8>) -> Result<IRandomAccessStream, Window
     let output_stream = stream.GetOutputStreamAt(0)?;
     let writer = DataWriter::CreateDataWriter(&output_stream)?;
     writer.WriteBytes(&data)?;
-    writer.StoreAsync()?.get()?;
+    writer.StoreAsync()?.join()?;
     writer.Close()?;
     output_stream.Close()?;
 

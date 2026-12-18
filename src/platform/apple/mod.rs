@@ -698,7 +698,11 @@ where
 {
     Queue::global(QueuePriority::Default).exec_async(move || unsafe {
         let (image, size) = loader();
-        let artwork = mp_artwork(image, size);
+        let artwork = if image == nil {
+            nil
+        } else {
+            mp_artwork(image, size)
+        };
         if GLOBAL_METADATA_COUNTER.load(Ordering::SeqCst) == for_counter {
             set_playback_artwork(artwork);
         }

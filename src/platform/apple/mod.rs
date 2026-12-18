@@ -512,7 +512,7 @@ unsafe fn attach_command_handlers(handler: Arc<dyn Fn(MediaControlEvent)>) {
         let handler = handler.clone();
         // event of type MPChangeRepeatModeCommand
         move |event: id| -> NSInteger {
-            let repeat = *event.as_ref().unwrap().get_ivar::<NSInteger>("_repeatType");
+            let repeat: NSInteger = msg_send!(event, repeatType);
             let Some(repeat) = Repeat::from_apple(repeat) else {
                 return MPRemoteCommandHandlerStatusCommandFailed;
             };
@@ -524,10 +524,7 @@ unsafe fn attach_command_handlers(handler: Arc<dyn Fn(MediaControlEvent)>) {
         let handler = handler.clone();
         // event of type MPChangeShuffleModeCommand
         move |event: id| -> NSInteger {
-            let shuffle = *event
-                .as_ref()
-                .unwrap()
-                .get_ivar::<NSInteger>("_shuffleType");
+            let shuffle: NSInteger = msg_send!(event, shuffleType);
             let Some(shuffle) = shuffle_from_apple(shuffle) else {
                 return MPRemoteCommandHandlerStatusCommandFailed;
             };

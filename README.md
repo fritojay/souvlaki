@@ -49,7 +49,7 @@ my_player xesam:title               When The Sun Hits
 
 ## Requirements
 
-Minimum supported Rust version is 1.77.
+Minimum supported Rust version is 1.87.
 
 ## Usage
 

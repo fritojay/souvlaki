@@ -4,6 +4,7 @@ on: [push, pull_request]
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
 
 jobs:
   build:
@@ -11,19 +12,16 @@ jobs:
       fail-fast: false
       matrix:
         os: [macOS-latest, windows-latest, ubuntu-latest]
+        rust: [stable, "1.87"]
 
     runs-on: ${{ matrix.os }}
 
     steps:
     - uses: actions/checkout@v4
-    - uses: dtolnay/rust-toolchain@stable
-    - uses: dtolnay/rust-toolchain@1.77
+    - uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ matrix.rust }}
     - uses: Swatinem/rust-cache@v2
-    # Cargo 1.77 can't pick dependency versions that support it, so a newer Cargo does.
-    - name: Resolve dependencies for the MSRV
-      run: cargo +stable generate-lockfile
-      env:
-        CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
     - name: Install Dependencies
       run: |
         sudo apt-get update

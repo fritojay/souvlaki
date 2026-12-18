@@ -2,6 +2,7 @@
 #![allow(non_upper_case_globals)]
 
 use std::{
+    ffi::CString,
     path::PathBuf,
     sync::{
         atomic::{AtomicUsize, Ordering},
@@ -11,19 +12,25 @@ use std::{
 };
 
 use block::ConcreteBlock;
-use cocoa::{
-    base::{id, nil, NO, YES},
-    foundation::{NSInteger, NSString, NSUInteger},
-};
 use core_graphics::geometry::CGSize;
 
 use dispatch::{Queue, QueuePriority};
-use objc::{class, msg_send, sel, sel_impl};
+use objc::{
+    class, msg_send,
+    runtime::{Object, NO, YES},
+    sel, sel_impl,
+};
 
 use crate::{
     controls::MediaControls, MediaControlEvent, MediaMetadata, MediaPlayback, MediaPosition,
     Repeat, SeekDirection,
 };
+
+#[allow(non_camel_case_types)]
+type id = *mut Object;
+const nil: id = std::ptr::null_mut();
+type NSInteger = isize;
+type NSUInteger = usize;
 
 /// A platform-specific error.
 #[derive(Debug, thiserror::Error)]
@@ -670,7 +677,9 @@ unsafe fn detach_command_handlers() {
 }
 
 unsafe fn ns_string(value: &str) -> id {
-    NSString::alloc(nil).init_str(value)
+    let sanitized = value.replace('\0', "");
+    let c_string = CString::new(sanitized).expect("sanitized strings contain no interior NUL");
+    msg_send!(class!(NSString), stringWithUTF8String: c_string.as_ptr())
 }
 
 unsafe fn ns_number_f64(value: f64) -> id {
